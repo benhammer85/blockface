@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>BlockFace builder</title>
+<meta name="claude:search" content="A builder for the BlockFace modular stamp kit: drag its 24 rubber-stamp pieces onto a 10 mm grid to make letters and shapes, rotate and flip them, split them into stamping passes and preview the printed result. Includes letter templates traced from the kit's TypeBook, ready-made icons and punctuation, an emoji-to-pieces converter, a paint-your-own-shape tool and a step-by-step build guide with a 3D view, in the style of a toy-brick instructions app.">
+<meta name="theme-color" content="#f7f5f0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top">
+  <h1>BlockFace <i>stamp studio</i></h1>
+  <nav>
+    <button id="btn-letters" class="primary">Library</button>
+    <button id="btn-build">Build</button>
+    <button id="btn-preview">Print</button>
+    <button id="btn-menu" aria-label="Menu">Menu</button>
+  </nav>
+</header>
+
+<main id="main">
+  <aside id="tray" aria-label="Pieces">
+    <div class="tray-head">
+      <strong>Pieces</strong>
+      <label class="switch"><input type="checkbox" id="opt-unlimited"> Unlimited</label>
+    </div>
+    <div id="tray-list"></div>
+  </aside>
+
+  <section id="stage">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="selbar" hidden>
+      <button id="act-rot" title="Rotate 90° (R)">Rotate</button>
+      <button id="act-fine" title="Next angle for slanted pieces (Shift+R)">Angle</button>
+      <button id="act-flip" title="Flip (F)">Flip</button>
+      <button id="act-pass" title="Pass (P or 1-3)">Pass 1</button>
+      <button id="act-dup" title="Duplicate (D)">Copy</button>
+      <button id="act-pat" title="Repeat as a pattern or border">Pattern</button>
+      <button id="act-del" title="Delete (Del)">Delete</button>
+    </div>
+    <div id="zoom">
+      <button id="z-in" aria-label="Zoom in">+</button>
+      <button id="z-out" aria-label="Zoom out">−</button>
+      <button id="z-fit" aria-label="Fit design">Fit</button>
+    </div>
+    <div id="status">
+      <span id="size">Empty grid</span>
+      <label class="switch"><input type="checkbox" id="opt-passes"> Passes</label>
+      <button id="btn-auto" hidden>Auto passes</button>
+      <button id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+      <span id="warn" hidden></span>
+    </div>
+  </section>
+
+  <aside id="side">
+    <h2>Printed result</h2>
+    <div class="pv-tools">
+      <label class="switch"><input type="checkbox" id="opt-mirror" checked> Mirror</label>
+      <select id="pv-ink" aria-label="Ink colours"><option value="black">Black ink</option><option value="pass">Ink per pass</option></select>
+      <select id="pv-pass" aria-label="Show pass"><option value="0">All passes</option><option value="1">Pass 1</option><option value="2">Pass 2</option><option value="3">Pass 3</option></select>
+    </div>
+    <svg id="preview" xmlns="http://www.w3.org/2000/svg"></svg>
+    <p id="edition" class="edition"></p>
+    <h2>Pieces used</h2>
+    <ul id="used"></ul>
+  </aside>
+</main>
+
+<!-- sheets -->
+<div id="sheet-letters" class="sheet" hidden>
+  <div class="sheet-card wide">
+    <div class="sheet-head"><h2>Library</h2><button class="close" data-close>Close</button></div>
+    <div id="lib-tabs" class="tabs seg" role="tablist">
+      <button role="tab" data-lib="letters" aria-selected="true">Letters</button>
+      <button role="tab" data-lib="wavy" aria-selected="false">Wavy</button>
+      <button role="tab" data-lib="pattern" aria-selected="false">Patterns</button>
+      <button role="tab" data-lib="shapes" aria-selected="false">Shapes</button>
+      <button role="tab" data-lib="emoji" aria-selected="false">Emoji &amp; text</button>
+      <button role="tab" data-lib="draw" aria-selected="false">Draw</button>
+    </div>
+
+    <section id="lib-letters" class="lib">
+      <div class="row wrap between">
+        <div id="style-tabs" class="tabs"></div>
+        <label>Size <select id="lt-scale"><option value="1">As in the TypeBook</option><option value="2">Poster, 2×</option><option value="3">Poster, 3×</option></select></label>
+      </div>
+      <p id="style-note" class="note"></p>
+      <div id="gallery"></div>
+      <details id="unmatched-box"><summary>Letters that need checking</summary><div id="unmatched"></div></details>
+    </section>
+
+    <section id="lib-wavy" class="lib" hidden>
+      <p class="note">Wavy and groovy forms from the round pieces. Half rings chain end to end into one unbroken wave; the borders repeat a single stroke.</p>
+      <div class="row wrap">
+        <label>Size <select id="gv-size"><option value="s">Small, #9</option><option value="l">Large, #12</option></select></label>
+        <label>Waves <select id="gv-waves"><option>1</option><option selected>3</option><option>5</option></select></label>
+        <label>Border <select id="gv-len"><option value="4">4 strokes</option><option value="6" selected>6 strokes</option><option value="8">8 strokes</option><option value="12">12 strokes</option></select></label>
+      </div>
+      <div id="gv-gallery" class="gallery"></div>
+    </section>
+
+    <section id="lib-pattern" class="lib" hidden>
+      <p id="pt-src" class="note"></p>
+      <div class="row wrap">
+        <label>Layout <select id="pt-mode"><option value="row">Row</option><option value="col">Column</option><option value="grid">Grid</option><option value="ring">Ring</option><option value="frame">Frame</option></select></label>
+        <label><span id="pt-n-l">Copies</span> <select id="pt-n"></select></label>
+        <label id="pt-rows-l">Rows <select id="pt-rows"></select></label>
+        <label>Gap <select id="pt-gap"><option value="0">0 mm</option><option value="5" selected>5 mm</option><option value="10">10 mm</option><option value="20">20 mm</option></select></label>
+        <label>Each copy <select id="pt-twist"><option value="none">The same</option><option value="r90">Turns 90°</option><option value="r180">Every other upside down</option><option value="mirror">Every other mirrored</option><option value="brick">Rows shifted half</option></select></label>
+        <label class="switch"><input type="checkbox" id="pt-two"> Two inks</label>
+      </div>
+      <div class="result">
+        <svg id="pt-view" viewBox="0 0 10 10"></svg>
+        <div><p id="pt-info" class="note"></p><button id="pt-place" class="primary" disabled>Place pattern</button></div>
+      </div>
+    </section>
+
+    <section id="lib-shapes" class="lib" hidden>
+      <div id="shape-tabs" class="tabs">
+        <button data-cat="icons" aria-selected="true">Icons</button>
+        <button data-cat="arrows" aria-selected="false">Arrows</button>
+        <button data-cat="punct" aria-selected="false">Punctuation</button>
+      </div>
+      <p class="note">Built from the kit's real pieces. The percentage is how much of the drawn shape the pieces cover; dashed lines show the shape they aim for.</p>
+      <div id="shape-gallery" class="gallery"></div>
+    </section>
+
+    <section id="lib-emoji" class="lib" hidden>
+      <p class="note">Type an emoji, a letter in any font, or a symbol. The app turns it into a silhouette and picks pieces to fill it.</p>
+      <div class="row wrap">
+        <input id="emo-text" value="❤️" aria-label="Emoji or text" maxlength="8" style="width:7em;font-size:24px;text-align:center">
+        <label>Height <select id="emo-h"><option>40</option><option selected>60</option><option>80</option><option>100</option></select> mm</label>
+        <label>Use <select id="emo-mode"><option value="shape">Whole shape</option><option value="dark">Dark parts</option></select></label>
+        <label class="switch"><input type="checkbox" id="emo-one"> One kit only</label>
+        <button id="emo-go" class="primary">Build it</button>
+      </div>
+      <div id="emo-quick" class="row wrap"></div>
+      <div class="result">
+        <svg id="emo-view" viewBox="0 0 10 10"></svg>
+        <div><p id="emo-info" class="note"></p><button id="emo-place" disabled>Place on board</button></div>
+      </div>
+    </section>
+
+    <section id="lib-draw" class="lib" hidden>
+      <p class="note">Paint squares on the 10 mm grid, then let the app suggest pieces. Tap or drag to paint; start on a filled square to erase.</p>
+      <div class="row wrap">
+        <label>Size <select id="dr-size"><option value="6">6 × 6</option><option value="8" selected>8 × 8</option><option value="10">10 × 10</option><option value="12">12 × 12</option></select></label>
+        <label class="switch"><input type="checkbox" id="dr-one"> One kit only</label>
+        <button id="dr-clear">Clear</button>
+        <button id="dr-go" class="primary">Suggest pieces</button>
+        <button id="dr-place" disabled>Place on board</button>
+      </div>
+      <p id="dr-info" class="note"></p>
+      <svg id="dr-grid" viewBox="0 0 80 80"></svg>
+    </section>
+  </div>
+</div>
+
+<div id="sheet-preview" class="sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><h2>Printed result</h2><button class="close" data-close>Close</button></div>
+    <div id="preview-slot"></div>
+  </div>
+</div>
+
+<div id="sheet-menu" class="sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><h2>Design</h2><button class="close" data-close>Close</button></div>
+    <div class="row">
+      <input id="design-name" placeholder="Design name" aria-label="Design name">
+      <button id="btn-save" class="primary">Save</button>
+    </div>
+    <div id="saved"></div>
+    <h3>Export at 1:1</h3>
+    <div class="row wrap">
+      <button id="ex-png">PNG</button>
+      <button id="ex-svg">SVG</button>
+      <button id="ex-json">JSON</button>
+      <label class="filebtn">Import JSON<input type="file" id="im-json" accept=".json,application/json"></label>
+    </div>
+    <p class="note">Exports follow the preview: mirror and pass choice as set there. PNG is 300 dpi and prints at true size.</p>
+    <h3>Grid</h3>
+    <div class="row wrap">
+      <label>Snap
+        <select id="opt-snap"><option value="10">10 mm</option><option value="5" selected>5 mm</option><option value="1">1 mm</option></select>
+      </label>
+      <button id="btn-clear" class="danger">Clear board</button>
+    </div>
+    <h3>About</h3>
+    <p class="note">Pieces from the BlockFace laser-cut file and letters from the BlockFace TypeBook by Will Mower and the Open Press Project, CC BY-NC-SA 4.0.</p>
+  </div>
+</div>
+
+<div id="sheet-export" class="sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><h2 id="ex-title">Export</h2><button class="close" data-close>Close</button></div>
+    <div id="ex-body"></div>
+  </div>
+</div>
+
+<!-- LEGO-style build guide -->
+<div id="build" hidden>
+  <div id="b-top">
+    <button id="b-close">Done</button>
+    <div id="b-progress"><div id="b-bar"></div></div>
+    <span id="b-count"></span>
+  </div>
+  <div id="b-stage">
+    <canvas id="b-3d"></canvas>
+    <div id="b-callout"></div>
+    <div id="b-msg"></div>
+  </div>
+  <div id="b-nav">
+    <button id="b-prev" aria-label="Previous step">Back</button>
+    <button id="b-view">2D</button>
+    <button id="b-next" class="primary" aria-label="Next step">Next</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/data.js"></script>
+<script src="js/geometry.js"></script>
+<script src="js/solver.js"></script>
+<script src="js/shapes.js"></script>
+<script src="js/groovy.js"></script>
+<script src="js/view3d.js"></script>
+<script src="js/app.js"></script>
+<script src="js/build.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
